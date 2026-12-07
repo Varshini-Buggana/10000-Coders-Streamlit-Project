@@ -1,15 +1,23 @@
+import os
 from fastapi import FastAPI, HTTPException
 from supabase import create_client
 from urllib.parse import unquote
+from dotenv import load_dotenv
 fastapi_obj=FastAPI()
 
+load_dotenv()
 
-SUPABASE_URL=""
-SUPABASE_PUBLISHABLE_KEY=""
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY")
+
+if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY or not SUPABASE_SECRET_KEY:
+    raise RuntimeError(
+        "Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, and "
+        "SUPABASE_SECRET_KEY in the environment or local .env file."
+    )
 
 sup_obj=create_client(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
-
-SUPABASE_SECRET_KEY = ""
 
 admin_sup_obj = create_client(SUPABASE_URL, SUPABASE_SECRET_KEY)
 
@@ -285,12 +293,64 @@ def add_student__(payload: dict):
             .execute()
         )
 
+        if not res.data:
+            raise HTTPException(
+                status_code=500,
+                detail="Student could not be created"
+            )
+
         main_res = res.data[0]
+
+        credentials_payload = {
+            "student_id": main_res["id"],
+            "trainer_id": main_res["trainer_id"],
+            "email": main_res["email"],
+            "password": "123456",
+            "course": main_res["course"]
+        }
+
+        try:
+            admin_sup_obj.table("student_credentials").insert(
+                credentials_payload
+            ).execute()
+
+        except Exception as credentials_error:
+            try:
+                rollback_res = (
+                    admin_sup_obj.table("trainer_students")
+                    .delete()
+                    .eq("id", main_res["id"])
+                    .eq("trainer_id", main_res["trainer_id"])
+                    .execute()
+                )
+
+                if not rollback_res.data:
+                    raise Exception("Student record could not be removed")
+
+            except Exception as rollback_error:
+                raise HTTPException(
+                    status_code=500,
+                    detail=(
+                        "Student credentials could not be created, and "
+                        f"student rollback failed: {rollback_error}"
+                    )
+                )
+
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    "Student credentials could not be created. "
+                    f"Student record was removed: {credentials_error}"
+                )
+            )
 
         return {
             "status": True,
             "data": main_res
         }
+
+    except HTTPException:
+        raise
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

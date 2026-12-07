@@ -1,7 +1,11 @@
+import os
 import streamlit as st 
 from supabase import create_client 
 import requests
 import uuid
+from dotenv import load_dotenv
+
+load_dotenv()
 
 if "id" not in st.session_state:
     st.warning("Please login first")
@@ -11,8 +15,14 @@ if st.session_state.get("role") != "Trainer":
     st.error("Access denied")
     st.stop()
 
-SUPABASE_URL=""
-SUPABASE_PUBLISHABLE_KEY=""
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+
+if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
+    raise RuntimeError(
+        "Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY "
+        "in the environment or local .env file."
+    )
 
 sup_obj=create_client(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY)
 

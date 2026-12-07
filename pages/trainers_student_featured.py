@@ -1,17 +1,26 @@
 
+import os
 import streamlit as st
 import requests
 import uuid
 import pandas as pd
 from supabase import create_client
+from dotenv import load_dotenv
 import hashlib
 import secrets
 
 API_URL = "http://127.0.0.1:8000"
 
-SUPABASE_URL = ""
-SUPABASE_PUBLISHABLE_KEY = ""
+load_dotenv()
 
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+
+if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
+    raise RuntimeError(
+        "Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY "
+        "in the environment or local .env file."
+    )
 
 sup_obj = create_client(
     SUPABASE_URL,
